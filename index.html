@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c06a45">
+<meta name="robots" content="noindex, nofollow">
+<title>Claricaja · Un día en la cocina</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header class="cabecera">
+  <div class="marca"><span class="cuadro" aria-hidden="true"></span>Claricaja</div>
+  <p class="aviso-datos">Local simulado. Los clientes y los números son de prueba, no de un local real.</p>
+</header>
+
+<main>
+  <section class="controles" aria-label="Elegir el día">
+    <div class="grupo">
+      <span class="etiqueta">Día</span>
+      <div id="dias" class="chips" role="radiogroup"></div>
+    </div>
+    <div class="grupo">
+      <span class="etiqueta">Hoy el local cocina</span>
+      <div id="costumbres" class="chips" role="radiogroup"></div>
+    </div>
+  </section>
+
+  <section class="reloj-fila">
+    <button id="play" class="play" type="button" aria-label="Reproducir">▶</button>
+    <div class="reloj"><span id="hora">10:00</span><span id="fase" class="fase">Abre el local</span></div>
+    <input id="barra" type="range" min="0" max="143" value="0" aria-label="Hora del día">
+    <div id="velocidades" class="chips chicas"></div>
+  </section>
+
+  <section class="lados">
+    <article class="lado claricaja">
+      <header><h2>Con Claricaja</h2><span class="costo" id="costo-c">$0,00</span></header>
+      <div id="productos-c" class="productos"></div>
+      <ol id="feed" class="feed" aria-label="Lo que dijo Claricaja"></ol>
+    </article>
+    <article class="lado costumbre">
+      <header><h2 id="titulo-k">Como se cocina hoy</h2><span class="costo" id="costo-k">$0,00</span></header>
+      <div id="productos-k" class="productos"></div>
+      <p class="explica" id="explica-k"></p>
+    </article>
+  </section>
+
+  <section class="ahorro" aria-live="polite">
+    <div>
+      <span class="etiqueta" id="ahorro-etq">Claricaja ahorra hoy</span>
+      <span id="ahorro" class="ahorro-num">$0,00</span>
+    </div>
+    <p id="ahorro-nota">Mismos clientes, a la misma hora, en las dos cocinas. Lo que cambia es cuánto se cocina.</p>
+  </section>
+
+  <details class="como">
+    <summary>¿Cómo decide Claricaja?</summary>
+    <ol>
+      <li><b>Sabe qué hay en la línea</b> sin que nadie cuente: lo preparado, menos lo vendido en la caja, menos lo que pasó su tiempo.</li>
+      <li><b>Estima cuántos clientes vienen</b> hasta que salga la próxima tanda: mismo día y hora de las últimas 8 semanas, quincena y feriados aprendidos, y cómo viene el día.</li>
+      <li><b>Pide la diferencia</b> en tandas completas. El equipo solo toca «Preparé».</li>
+    </ol>
+    <p>La costumbre usa un nivel fijo por hora, el mismo todos los días. Cuando el día viene distinto, se queda corta o sobra.</p>
+  </details>
+</main>
+
+<footer class="pie">Equator Consulting Group · <a href="cocina.html">Pantalla de cocina</a></footer>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

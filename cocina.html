@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d3b32">
+<title>Claricaja · Cocina</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca"><span class="logo" aria-hidden="true">C</span> Claricaja</div>
+  <div class="contexto">
+    <span id="local">Local piloto</span>
+    <span class="aviso" title="Datos inventados para probar. No son de ningún local real.">Datos de prueba</span>
+  </div>
+  <label class="hora">Hora
+    <input type="datetime-local" id="ahora" step="60">
+  </label>
+</header>
+
+<main>
+  <section aria-labelledby="t-sug">
+    <h1 id="t-sug">Próxima hora <span id="ventana" class="tenue"></span></h1>
+    <div id="tarjetas" class="tarjetas"></div>
+  </section>
+
+  <section aria-labelledby="t-cierre" class="cierre">
+    <h2 id="t-cierre">Cierre del almuerzo</h2>
+    <p class="tenue">Al final del turno: cuánto se botó y cuántos minutos faltó producto.</p>
+    <div id="cierres" class="tarjetas"></div>
+    <div class="fila">
+      <label class="interruptor"><input type="checkbox" id="conSistema" checked> Este turno se usó Claricaja</label>
+      <button class="boton primario" id="cerrar">Cerrar turno</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-reg" class="registro">
+    <div class="fila">
+      <h2 id="t-reg">Registro de hoy</h2>
+      <button class="boton" id="descargar">Descargar CSV</button>
+    </div>
+    <p class="tenue">Se guarda en esta tableta. La conexión con la base de datos llega después.</p>
+    <ol id="lista" class="lista"></ol>
+  </section>
+</main>
+
+<div id="aviso" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

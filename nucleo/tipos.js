@@ -1,0 +1,61 @@
+// Generado desde src/tipos.ts. No editar aquí.
+// Tipos del dominio. Solo sintaxis borrable: Node ejecuta TypeScript sin compilar.
+
+/** Una fila de ventas agregada por hora y producto, como sale de la caja. */
+                            
+                
+                   
+                                                                                
+               
+                   
+ 
+
+/** Lo que el equipo tiene en la línea en el momento de pedir la sugerencia. */
+                              
+                 
+                        
+ 
+
+                                 
+                   
+                                                                                          
+                
+                                                                           
+                  
+ 
+
+                             
+                   
+               
+                   
+                                                                            
+                        
+                                                                  
+                    
+ 
+
+                             
+                   
+               
+                   
+                      
+                   
+                                       
+                
+ 
+
+/** Lo que decidió el administrador. Es el dato con el que el sistema aprende. */
+                                                       
+
+                                
+                
+                              
+                              
+                      
+                   
+                     
+                   
+                  
+                                                         
+                             
+ 
