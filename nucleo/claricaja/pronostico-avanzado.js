@@ -1,4 +1,4 @@
-// Generado desde src/pronostico-avanzado.ts. No editar aquí.
+// Generado desde src/claricaja/pronostico-avanzado.ts. No editar aquí.
 // Pronóstico avanzado de Claricaja. Mejora el base en cuatro cosas, todas aprendidas de los datos:
 // 1. Corrige las horas en que faltó producto (ahí la venta subestima lo que la gente quería).
 // 2. Usa 8 semanas con más peso a las recientes.
@@ -61,9 +61,10 @@ export class PronosticadorAvanzado {
       if (d === undefined) continue;
       suma += d; if (this.h.ventas.has(clave(fecha, hr))) hay = true;
     }
-    const r = hay ? suma : undefined;
-    this.totalDia.set(fecha, r);
-    return r;
+    // Un día sin datos puede llegar después (cierre de caja tardío): solo se guarda lo que sí hay.
+    if (!hay) return undefined;
+    this.totalDia.set(fecha, suma);
+    return suma;
   }
 
   /**

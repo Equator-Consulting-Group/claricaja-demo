@@ -1,11 +1,13 @@
 // Un día en la cocina: Claricaja contra la costumbre, con los mismos clientes.
-// Todo sale del motor (nucleo/simulacion.js, generado desde src/). Datos SINTÉTICOS.
-import {
-  SUPUESTOS_BASE, generarDemanda, promedioPorHora, costumbre, claricajaPro, simularProducto, Z_PRO,
-} from "./nucleo/simulacion.js";
+// Todo sale del único motor: el laboratorio (nucleo/laboratorio, generado desde src/), en modo sencillo.
+// Datos SINTÉTICOS.
+import { LOCAL_SENCILLO, generarMundo, promedioPorHora } from "./nucleo/laboratorio/mundo.js";
+import { estadoInicial, copiarEstado, simularDia } from "./nucleo/laboratorio/local.js";
+import { costumbre } from "./nucleo/gerentes/costumbre.js";
+import { claricajaPro, Z_PRO } from "./nucleo/claricaja/politicas.js";
 
 const $ = (s) => document.querySelector(s);
-const S = { ...SUPUESTOS_BASE, hasta: "2026-12-31" };
+const S = { ...LOCAL_SENCILLO, hasta: "2026-12-31" };
 const NOMBRES = { pollo: "Pollo", chaulafan: "Chaulafán" };
 const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -14,8 +16,8 @@ const reloj = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${Strin
 const fechaTxt = (f) => { const d = new Date(f + "T00:00:00Z"); return `${DIAS_SEMANA[d.getUTCDay()]} ${d.getUTCDate()} ${MESES[d.getUTCMonth()]}`; };
 
 // 1. Un año de clientes (siempre el mismo: semilla fija).
-const demanda = generarDemanda(S);
-const promedio = promedioPorHora(S, demanda);
+const demanda = generarMundo(S);
+const promedio = promedioPorHora(demanda);
 const dow = (f) => new Date(f + "T00:00:00Z").getUTCDay();
 const elegir = (cond) => demanda.dias.find((d) => d.fecha >= "2026-03-01" && cond(d));
 const DIAS = [
@@ -35,19 +37,25 @@ let trazas = null; // { c: {producto: pasos[]}, k: {...} }
 let i = 0, timer = null;
 
 // 2. Corre el año hasta el día elegido y graba ese día, paso a paso.
+let historia = null; // estado al terminar la historia común (se calcula una vez)
 function correr() {
   const idx = demanda.dias.findIndex((d) => d.fecha === dia.d.fecha);
-  const s = { ...S, hasta: dia.d.fecha };
-  const d = { dias: demanda.dias.slice(0, idx + 1), porProducto: new Map([...demanda.porProducto].map(([k, v]) => [k, v.slice(0, idx + 1)])) };
-  const calentamiento = costumbre(promedio, s.apertura, 1);
-  const grabar = (crearPolitica) => Object.fromEntries(s.productos.map((p) => {
-    const traza = { fecha: dia.d.fecha, pasos: [] };
-    simularProducto(s, d, p, crearPolitica(), calentamiento, traza);
-    return [p.producto, traza.pasos];
-  }));
+  if (!historia) {
+    historia = estadoInicial(demanda);
+    const rama = { nombre: "historia", habitual: costumbre(promedio, S.apertura, 1) };
+    while (demanda.dias[historia.dia].fecha < S.pruebaDesde) simularDia(historia, demanda, rama);
+  }
+  const grabar = (gerente) => {
+    const e = copiarEstado(historia);
+    const rama = { nombre: gerente.nombre, habitual: gerente };
+    while (e.dia < idx) simularDia(e, demanda, rama);
+    const traza = new Map(S.platos.map((p) => [p.plato, []]));
+    simularDia(e, demanda, rama, { traza });
+    return Object.fromEntries(traza);
+  };
   trazas = {
-    c: grabar(() => claricajaPro({ usarAviso: false, apertura: s.apertura, cierre: s.cierre, z: Z_PRO })),
-    k: grabar(() => costumbre(promedio, s.apertura, cost.extra)),
+    c: grabar(claricajaPro({ usarAviso: false, apertura: S.apertura, cierre: S.cierre, z: Z_PRO })),
+    k: grabar(costumbre(promedio, S.apertura, cost.extra)),
   };
   i = 0;
   pintar();
@@ -86,7 +94,7 @@ function unidades(n, clase, tope = 36) {
 }
 
 function tarjeta(lado, producto, pasos) {
-  const p = S.productos.find((x) => x.producto === producto);
+  const p = S.platos.find((x) => x.plato === producto);
   const ahora = pasos[i];
   let j = i;
   while (j > 0 && !pasos[j].revision) j--;
@@ -127,7 +135,7 @@ function costoLado(lado) {
 
 function pintar() {
   if (!trazas) return;
-  const pasos0 = trazas.c[S.productos[0].producto];
+  const pasos0 = trazas.c[S.platos[0].plato];
   const min = pasos0[i].minuto;
   $("#hora").textContent = reloj(min + 5);
   $("#fase").textContent = i === pasos0.length - 1 ? "Cierre: se bota lo que sobró" :
@@ -160,10 +168,10 @@ function pintar() {
 }
 
 function jugar() {
-  if (i >= trazas.c[S.productos[0].producto].length - 1) i = 0;
+  if (i >= trazas.c[S.platos[0].plato].length - 1) i = 0;
   $("#play").textContent = "❚❚"; $("#play").setAttribute("aria-label", "Pausar");
   timer = setInterval(() => {
-    const ultimo = trazas.c[S.productos[0].producto].length - 1;
+    const ultimo = trazas.c[S.platos[0].plato].length - 1;
     if (i >= ultimo) return parar();
     i++; pintar();
   }, vel.ms);
@@ -180,4 +188,4 @@ dia = DIAS.find((x) => x.id === url.get("dia")) ?? dia;
 cost = COSTUMBRES.find((x) => x.id === url.get("costumbre")) ?? cost;
 pintarControles();
 correr();
-if (url.has("fin")) { i = trazas.c[S.productos[0].producto].length - 1; pintar(); }
+if (url.has("fin")) { i = trazas.c[S.platos[0].plato].length - 1; pintar(); }

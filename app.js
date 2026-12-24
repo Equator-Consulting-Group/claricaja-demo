@@ -1,7 +1,7 @@
 // Pantalla de cocina de Claricaja. Sin framework. Guarda en localStorage hasta que exista la base.
-import { leerVentasCsv } from "./nucleo/ventas-csv.js";
-import { pronosticar } from "./nucleo/pronostico.js";
-import { sugerir } from "./nucleo/sugerencia.js";
+import { leerVentasCsv } from "./nucleo/claricaja/ventas-csv.js";
+import { pronosticar } from "./nucleo/claricaja/pronostico.js";
+import { sugerir } from "./nucleo/claricaja/sugerencia.js";
 
 const LOCAL = "piloto";
 const PRODUCTOS = [

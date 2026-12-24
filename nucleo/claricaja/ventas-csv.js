@@ -1,4 +1,4 @@
-// Generado desde src/ventas-csv.ts. No editar aquí.
+// Generado desde src/claricaja/ventas-csv.ts. No editar aquí.
                                             
 
 /**

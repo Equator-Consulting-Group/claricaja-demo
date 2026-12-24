@@ -1,4 +1,4 @@
-// Generado desde src/tipos.ts. No editar aquí.
+// Generado desde src/claricaja/tipos.ts. No editar aquí.
 // Tipos del dominio. Solo sintaxis borrable: Node ejecuta TypeScript sin compilar.
 
 /** Una fila de ventas agregada por hora y producto, como sale de la caja. */

@@ -1,4 +1,4 @@
-// Generado desde src/sugerencia.ts. No editar aquí.
+// Generado desde src/claricaja/sugerencia.ts. No editar aquí.
                                                                                       
 
 /**

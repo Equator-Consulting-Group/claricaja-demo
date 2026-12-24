@@ -1,4 +1,4 @@
-// Generado desde src/pronostico.ts. No editar aquí.
+// Generado desde src/claricaja/pronostico.ts. No editar aquí.
                                                         
 
 const MS_SEMANA = 7 * 24 * 3600 * 1000;
