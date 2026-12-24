@@ -5,7 +5,7 @@
 // - lo que sabe el gerente (`vista`: ventas y faltantes que ya llegaron a sus registros),
 // - las cuentas, en centavos, con controles que deben cuadrar al centavo cada día.
 
-import { PASO, REVISION, llegan,                                    } from "./mundo.js";
+import { REVISION, llegan, minutosPaso,                                    } from "./mundo.js";
 import { cocinaHabitual, planTipico,                                                         } from "./gerente.js";
 
 const MS_DIA = 86400000;
@@ -13,11 +13,12 @@ const masDias = (f        , n        ) => new Date(Date.parse(f + "T00:00:00Z") 
 const horaClave = (fecha        , h        ) => `${fecha}T${String(h).padStart(2, "0")}:00`;
 const ventana = (p       ) => p.minutosPreparacion + REVISION;
 
-                                                                                             
+/** Un lote de platos. Su costo se reparte al cerrarlo: vendidos al costo vendido, el resto a merma. */
+                                                                                                                                
                                                                                               
                                                                        
                                                  
-                                                                                            
+                                                                                                           
 
 /** Lo que el gerente tiene en sus registros. */
                         
@@ -96,6 +97,24 @@ const ventana = (p       ) => p.minutosPreparacion + REVISION;
                    
  
 
+/** Detalle de un día para la pantalla del laboratorio y la auditoría (vectores en el orden de platos e insumos del local). */
+                             
+                                                                                                                                                     
+                                                                         
+                             
+                                                                     
+                     
+                    
+                                                                                                          
+                         
+                                                                              
+                      
+                                                                              
+                          
+                                                                                                             
+                                                                                                                         
+ 
+
                                
                 
                
@@ -116,6 +135,7 @@ const ventana = (p       ) => p.minutosPreparacion + REVISION;
                     
                                                                                              
                   
+                       
  
 
 const ceroDinero = ()         => ({ ventas: 0, costoVendido: 0, mermaPlatos: 0, mermaBase: 0, mermaInsumos: 0, comisiones: 0, personal: 0, fijos: 0, costoSistema: 0, utilidad: 0 });
@@ -172,7 +192,7 @@ export function estadoInicial(m       )         {
     const tipico = Object.fromEntries(l.platos.map((p) => [p.plato, planTipico(p)]));
     const nec = necesidad(l, tipico);
     for (const ins of l.insumos) {
-      const cantidad = Math.ceil((nec[ins.insumo] ?? 0) * Math.min(l.inventario.diasInventarioInicial, ins.vidaDias));
+      const cantidad = ins.inicial ?? Math.ceil((nec[ins.insumo] ?? 0) * Math.min(l.inventario.diasInventarioInicial, ins.vidaDias));
       if (cantidad > 0) bodega.push({ insumo: ins.insumo, cantidad, costoCent: cantidad * ins.costoCent, venceDia: masDias(l.desde, ins.vidaDias) });
     }
     ordenarBodega(bodega);
@@ -197,6 +217,8 @@ export function copiarEstado(e        )         {
                               
                                                
                                    
+                                                                                  
+                    
  
 
 /** Simula el próximo día del mundo con esta rama. Cambia `e` y devuelve lo que pasó. */
@@ -210,44 +232,66 @@ export function simularDia(e        , m       , rama      , opciones            
   const inicio = l.apertura * 60, finDia = l.cierre * 60;
   const valorInicio = valorBodega(e.bodega);
   let entradas = 0;
+  const PASO = minutosPaso(l);
+  const nI = l.insumos.length, idxIns = new Map(l.insumos.map((x, k) => [x.insumo, k]));
+  const det = {
+    apertura: l.insumos.map((x) => disponible(e.bodega, x.insumo)), vencido: Array(nI).fill(0), entrada: Array(nI).fill(0),
+    consumo: Array(nI).fill(0), cierre: Array(nI).fill(0), pedido: Array(nI).fill(0), costoUsado: Array(nI).fill(0),
+  };
+  const cajaInicio = e.caja;
+  let cobrado = 0, pagado = 0, ventasTarjeta = 0;
+  const gastar = (insumo        , n        ) => {
+    const c = consumir(e.bodega, insumo, n);
+    const k = idxIns.get(insumo) ;
+    det.consumo[k] += n; det.costoUsado[k] += c;
+    return c;
+  };
 
   // --- Apertura: cobros, pagos, vencimientos y entregas de la planta.
   if (l.caja) {
-    for (const c of e.porCobrar) if (c.dia <= fecha) e.caja += c.cent;
+    for (const c of e.porCobrar) if (c.dia <= fecha) { e.caja += c.cent; cobrado += c.cent; }
     e.porCobrar = e.porCobrar.filter((c) => c.dia > fecha);
-    for (const p of e.porPagar) if (p.dia <= fecha) e.caja -= p.cent;
+    for (const p of e.porPagar) if (p.dia <= fecha) { e.caja -= p.cent; pagado += p.cent; }
     e.porPagar = e.porPagar.filter((p) => p.dia > fecha);
   }
-  for (const lote of e.bodega) if (lote.venceDia <= fecha && lote.cantidad > 0) { d.mermaInsumos += lote.costoCent; lote.cantidad = 0; lote.costoCent = 0; }
+  for (const lote of e.bodega) if (lote.venceDia <= fecha && lote.cantidad > 0) { d.mermaInsumos += lote.costoCent; det.vencido[idxIns.get(lote.insumo) ] += lote.cantidad; lote.cantidad = 0; lote.costoCent = 0; }
   ordenarBodega(e.bodega);
   const recibir = (lista          , fraccion        ) => {
     for (const p of lista) {
       const ins = l.insumos.find((i) => i.insumo === p.insumo) ;
-      const cantidad = Math.floor(p.cantidad * fraccion);
+      // Lo que no cabe en la bodega no se recibe ni se paga.
+      const espacio = ins.capacidad === undefined ? Infinity : ins.capacidad - disponible(e.bodega, p.insumo);
+      const cantidad = Math.min(Math.floor(p.cantidad * fraccion), espacio);
       if (cantidad <= 0) continue;
-      const costo = cantidad * ins.costoCent;
+      const costo = cantidad * (dia.costoInsumos?.[p.insumo] ?? ins.costoCent);
       e.bodega.push({ insumo: p.insumo, cantidad, costoCent: costo, venceDia: masDias(fecha, ins.vidaDias) });
-      entradas += costo;
-      if (l.caja && l.inventario) e.porPagar.push({ dia: masDias(fecha, l.inventario.pagoPlantaDias), cent: costo });
+      entradas += costo; recibidoHoy += costo;
+      det.entrada[idxIns.get(p.insumo) ] += cantidad;
     }
     ordenarBodega(e.bodega);
   };
+  let recibidoHoy = 0;
   const llegaHoy = e.pedidos.filter((p) => p.llegaDia <= fecha);
   e.pedidos = e.pedidos.filter((p) => p.llegaDia > fecha);
   let tardias           = [];
   if (dia.entrega === "tarde") tardias = llegaHoy;
-  else recibir(llegaHoy, dia.entrega === "parcial" ? (l.inventario?.fraccionParcial ?? 1) : 1);
+  else recibir(llegaHoy, dia.fraccionEntrega ?? (dia.entrega === "parcial" ? (l.inventario?.fraccionParcial ?? 1) : 1));
+  // Lo recibido se paga a la planta en un plazo (un solo pago por día).
+  const pagarRecibido = () => {
+    if (recibidoHoy && l.caja && l.inventario) e.porPagar.push({ dia: masDias(fecha, l.inventario.pagoPlantaDias), cent: recibidoHoy });
+    recibidoTotal += recibidoHoy; recibidoHoy = 0;
+  };
+  let recibidoTotal = 0;
+  pagarRecibido();
 
   // --- Personal.
   const personas = l.personal ? l.personal.personas - dia.ausentes : Infinity;
-  if (l.personal) d.personal = l.personal.personas * l.personal.salarioDiaCent;
+  if (l.personal) d.personal = personas * l.personal.salarioDiaCent; // se paga a quien vino
   if (l.caja) d.fijos = l.caja.gastosFijosDiaCent;
 
   // --- 08:30: quién decide hoy y el plan.
   const aceptacion = rama.aceptacion ?? 1;
-  const usaSistema = !!rama.sistema && dia.sorteoAceptacion < aceptacion;
   if (rama.sistema) d.costoSistema = rama.costoSistemaDiaCent ?? 0;
-  const g          = usaSistema ? rama.sistema  : rama.habitual;
   const vistaPlatos = l.platos.map((p) => ({ plato: p, historial: e.vista.historial.get(p.plato) , sinProducto: e.vista.sinProducto.get(p.plato)  }));
   const info             = {
     fecha, local: l, platos: vistaPlatos, cierresConocidos: e.vista.cierresConocidos,
@@ -256,16 +300,20 @@ export function simularDia(e        , m       , rama      , opciones            
     personas: Number.isFinite(personas) ? personas : 0, aviso: dia.aviso, planBase: {},
   };
   const limpiar = (plan                                           ) => plan && Object.fromEntries(l.platos.map((p) => [p.plato, Math.max(0, Math.round(Number(plan[p.plato]) || 0))]));
-  const planBase = limpiar(rama.habitual.planear?.(info)) ?? Object.fromEntries(l.platos.map((p) => [p.plato, planTipico(p)]));
+  const planBase = limpiar(rama.habitual.planear?.(info)) ?? Object.fromEntries(l.platos.map((p) => [p.plato, planTipico(p, fecha)]));
   info.planBase = planBase;
+  // El sistema propone (o se abstiene) y el gerente acepta o rechaza la propuesta del día.
   let plan = planBase;
   let sugerencia                             = "no-hay";
+  let propuesta                                = null;
+  let usaSistema = false;
   if (rama.sistema) {
-    if (usaSistema) {
-      const sug = rama.sistema.planear ? limpiar(rama.sistema.planear(info)) : planBase;
-      if (sug) { plan = sug; sugerencia = "aceptada"; } else sugerencia = "abstencion";
-    } else sugerencia = "rechazada";
+    propuesta = rama.sistema.planear ? limpiar(rama.sistema.planear(info)) : planBase;
+    if (!propuesta) sugerencia = "abstencion";
+    else if (dia.sorteoAceptacion < aceptacion) { plan = propuesta; sugerencia = "aceptada"; usaSistema = true; }
+    else sugerencia = "rechazada";
   }
+  const g          = usaSistema ? rama.sistema  : rama.habitual;
   const cambioPlan = l.platos.some((p) => plan[p.plato] !== planBase[p.plato]);
 
   // --- La cocina prepara la base (lo perecible de la receta), con lo que hay y con quien hay.
@@ -277,26 +325,20 @@ export function simularDia(e        , m       , rama      , opciones            
       if (l.planDeLaManana) for (const p of l.platos) { const b = base.get(p.plato) ; const k = Math.max(0, objetivo[p.plato] ?? 0); b.cantidad += k; basePreparada.set(p.plato, basePreparada.get(p.plato)  + k); }
       return;
     }
-    const quiero                         = Object.fromEntries(l.platos.map((p) => [p.plato, Math.max(0, objetivo[p.plato] ?? 0)]));
-    // Capacidad de preparación del personal del día.
-    if (l.personal) {
-      const cap = personas * l.personal.platosBasePorPersona - [...basePreparada.values()].reduce((a, b) => a + b, 0);
-      const total = Object.values(quiero).reduce((a, b) => a + b, 0);
-      if (total > cap) for (const k of Object.keys(quiero)) quiero[k] = Math.floor((quiero[k] * Math.max(0, cap)) / total);
-    }
-    // Insumos: si no alcanzan, todos los platos que los usan bajan en la misma proporción.
-    const nec = necesidad(l, quiero, true);
-    const razon                         = {};
-    for (const i of insumosBase) razon[i] = nec[i] ? Math.min(1, disponible(e.bodega, i) / nec[i]) : 1;
-    for (const p of l.platos) {
-      const r = Math.min(1, ...Object.keys(p.receta).filter((i) => insumosBase.includes(i)).map((i) => razon[i]));
-      const k = Math.floor(quiero[p.plato] * r);
-      if (k <= 0) continue;
-      let costo = 0;
-      for (const [i, q] of Object.entries(p.receta)) if (insumosBase.includes(i)) costo += consumir(e.bodega, i, q * k);
-      const b = base.get(p.plato) ;
-      b.cantidad += k; b.costoCent += costo;
-      basePreparada.set(p.plato, basePreparada.get(p.plato)  + k);
+    // Se prepara de a un plato por vez, rotando entre platos, mientras alcancen el personal y los insumos.
+    const quiero = l.platos.map((p) => Math.max(0, objetivo[p.plato] ?? 0));
+    let cap = l.personal ? personas * l.personal.platosBasePorPersona - [...basePreparada.values()].reduce((a, b) => a + b, 0) : Infinity;
+    const recetaBase = l.platos.map((p) => Object.entries(p.receta).filter(([i]) => insumosBase.includes(i)));
+    const max = Math.max(0, ...quiero);
+    for (let k = 0; k < max && cap > 0; k++) {
+      for (let pi = 0; pi < l.platos.length && cap > 0; pi++) {
+        if (k >= quiero[pi] || !recetaBase[pi].every(([i, q]) => disponible(e.bodega, i) >= q)) continue;
+        cap--;
+        const b = base.get(l.platos[pi].plato) ;
+        for (const [i, q] of recetaBase[pi]) b.costoCent += gastar(i, q);
+        b.cantidad++;
+        basePreparada.set(l.platos[pi].plato, basePreparada.get(l.platos[pi].plato)  + 1);
+      }
     }
     ordenarBodega(e.bodega);
   };
@@ -316,23 +358,30 @@ export function simularDia(e        , m       , rama      , opciones            
   let cupo = Infinity;
   const precioCent = l.platos.map((p) => Math.round(p.precio * 100));
 
+  // Cierra un lote: lo vendido va al costo vendido y el resto a merma (un solo redondeo por lote).
+  const cerrarLote = (x           ) => {
+    const vendido = x.inicial ? Math.round((x.costoCent * x.vendidos) / x.inicial) : 0;
+    d.costoVendido += vendido;
+    d.mermaPlatos += x.costoCent - vendido;
+  };
+  const purgar = (pi        ) => { lotes[pi] = lotes[pi].filter((x) => { if (x.cantidad > 0) return true; cerrarLote(x); return false; }); };
+  const intervalos             = [];
+  const tickets             = [];
   const vender = (pi        , n        , tarjeta         , t        ) => {
     // Sale lo más viejo primero. Devuelve cuántos se vendieron.
     let hechos = 0;
     for (const lote of lotes[pi]) {
       if (lote.listoEn > t || n <= 0) continue;
       const k = Math.min(lote.cantidad, n);
-      d.costoVendido += sacar(lote, k);
+      lote.cantidad -= k; lote.vendidos += k;
       n -= k; hechos += k;
     }
     if (hechos) {
       const bruto = hechos * precioCent[pi];
       d.ventas += bruto;
-      if (tarjeta && l.caja) {
-        const com = hechos * Math.round(precioCent[pi] * l.caja.comision);
-        d.comisiones += com;
-        e.porCobrar.push({ dia: masDias(fecha, l.caja.diasCobroTarjeta), cent: bruto - com });
-      } else if (l.caja) e.caja += bruto;
+      if (tarjeta) ventasTarjeta += bruto; else if (l.caja) e.caja += bruto;
+      const iv = Math.floor((t - inicio) / 15);
+      if (opciones.detalle) { for (let u = 0; u < hechos; u++) tickets.push([iv, pi, tarjeta ? 1 : 0]); intervalos[iv][2] += hechos; intervalos[iv][5] += bruto; }
       const k = horaClave(fecha, Math.floor(t / 60));
       const mapa = vivo ? e.vista.historial.get(l.platos[pi].plato)  : ventasHoy[pi];
       mapa.set(k, (mapa.get(k) ?? 0) + hechos);
@@ -354,24 +403,28 @@ export function simularDia(e        , m       , rama      , opciones            
     let costo = 0;
     if (l.inventario) {
       if (l.planDeLaManana) costo += sacar(b, q);
-      for (const [i, c] of Object.entries(p.receta)) if (!insumosBase.includes(i) || !l.planDeLaManana) costo += consumir(e.bodega, i, c * q);
+      for (const [i, c] of Object.entries(p.receta)) if (!insumosBase.includes(i) || !l.planDeLaManana) costo += gastar(i, c * q);
       ordenarBodega(e.bodega);
     } else {
       if (l.planDeLaManana) sacar(b, q);
       costo = q * Math.round(p.costo * 100);
       entradas += costo; // sin bodega, lo cocinado se compra en el momento
     }
-    lotes[pi].push({ listoEn: t + p.minutosPreparacion, venceEn, cantidad: q, costoCent: costo });
+    lotes[pi].push({ listoEn: t + p.minutosPreparacion, venceEn, cantidad: q, inicial: q, vendidos: 0, costoCent: costo });
     rs[pi].preparadas += q;
     return q;
   };
 
   const fotos                                                                           = l.platos.map(() => ({ llegaron: 0, cocinar: 0, revision: undefined }));
+  const sinPlato = l.platos.map(() => 0), sinCupo = l.platos.map(() => 0);
   for (let i = 0; i < m.pasosPorDia; i++) {
     const t = inicio + i * PASO;
+    const iv = Math.floor((t - inicio) / 15);
+    if (opciones.detalle && !intervalos[iv]) intervalos[iv] = [iv, 0, 0, 0, 0, 0];
     if ((t - inicio) % REVISION === 0) cupo = Number.isFinite(personas) ? personas * l.personal .ventasPorPersona15 : Infinity;
     if (t === 13 * 60 && tardias.length) {
       recibir(tardias, 1);
+      pagarRecibido();
       tardias = [];
       // Con la entrega tarde, la cocina completa la base que faltó.
       const falta = Object.fromEntries(l.platos.map((p) => [p.plato, Math.max(0, plan[p.plato] - basePreparada.get(p.plato) )]));
@@ -385,7 +438,7 @@ export function simularDia(e        , m       , rama      , opciones            
       let revision                       ;
       // 1. Vence lo que pasó su vida útil.
       lotes[pi] = lotes[pi].filter((x) => {
-        if (x.venceEn <= t) { r.botadas += x.cantidad; d.mermaPlatos += x.costoCent; return false; }
+        if (x.venceEn <= t) { r.botadas += x.cantidad; cerrarLote(x); return false; }
         return true;
       });
       // 2. Decisión de cocina.
@@ -418,27 +471,32 @@ export function simularDia(e        , m       , rama      , opciones            
         if (q > 0) cocinadoAhora = cocinar(pi, q, t, t + p.minutosPreparacion + p.vidaUtilMin);
         revision = { esperado: g.ultima?.esperado, disponibles: listas + enPrep, porVencer };
       }
-      // 3. Llegan clientes, en cuatro grupos (efectivo/tarjeta, sustituye o no).
+      // 3. Llegan clientes, en cuatro grupos (efectivo/tarjeta, sustituye o no). En el modo 0.2, uno por uno en su orden.
       const fila = m.clientes.get(p.plato) [di];
       let llegaron = 0;
-      for (let k = 0; k < 4; k++) {
-        const n = fila[i * 4 + k];
-        if (n > 0) { colas[pi].push({ llegada: t, cantidad: n, tarjeta: (k & 1) === 1, sustituye: k >= 2 }); llegaron += n; }
+      if (m.secuencia) {
+        m.secuencia[di][i].forEach((c, k) => { if (c >> 1 === pi) { colas[pi].push({ llegada: t, cantidad: 1, tarjeta: (c & 1) === 1, sustituye: false, orden: k }); llegaron++; } });
+      } else {
+        for (let k = 0; k < 4; k++) {
+          const n = fila[i * 4 + k];
+          if (n > 0) { colas[pi].push({ llegada: t, cantidad: n, tarjeta: (k & 1) === 1, sustituye: k >= 2, orden: pi * 4 + k }); llegaron += n; }
+        }
       }
+      if (opciones.detalle) intervalos[iv][1] += llegaron;
       r.clientes += llegaron;
       if (grabar) fotos[pi] = { llegaron, cocinar: cocinadoAhora, revision };
     }
     // 4. Se atiende por orden de llegada, mientras haya plato y alguien que atienda.
     const filaGlobal                              = [];
     for (let pi = 0; pi < l.platos.length; pi++) for (const x of colas[pi]) filaGlobal.push({ pi, e: x });
-    filaGlobal.sort((a, b) => a.e.llegada - b.e.llegada || a.pi - b.pi);
+    filaGlobal.sort((a, b) => a.e.llegada - b.e.llegada || a.e.orden - b.e.orden);
     for (const { pi, e: x } of filaGlobal) {
       if (cupo <= 0) break;
       const n = vender(pi, Math.min(x.cantidad, cupo), x.tarjeta, t);
       if (n) { x.cantidad -= n; rs[pi].minutosEspera += n * (t - x.llegada); }
     }
     for (let pi = 0; pi < l.platos.length; pi++) colas[pi] = colas[pi].filter((x) => x.cantidad > 0);
-    for (let pi = 0; pi < l.platos.length; pi++) lotes[pi] = lotes[pi].filter((x) => x.cantidad > 0);
+    for (let pi = 0; pi < l.platos.length; pi++) purgar(pi);
     // 5. Quien esperó demasiado se va (o se lleva otro plato que sí hay).
     for (let pi = 0; pi < l.platos.length; pi++) {
       colas[pi] = colas[pi].filter((x) => {
@@ -452,10 +510,12 @@ export function simularDia(e        , m       , rama      , opciones            
             const n = vender(k, Math.min(x.cantidad, cupo), x.tarjeta, t);
             x.cantidad -= n; rs[k].sustitutos += n; rs[k].minutosEspera += n * (t - x.llegada);
           }
-          for (let k = 0; k < l.platos.length; k++) lotes[k] = lotes[k].filter((y) => y.cantidad > 0);
+          for (let k = 0; k < l.platos.length; k++) purgar(k);
         }
         rs[pi].perdidas += x.cantidad;
         if (habia) rs[pi].perdidasPersonal += x.cantidad;
+        (habia ? sinCupo : sinPlato)[pi] += x.cantidad;
+        if (opciones.detalle) intervalos[iv][habia ? 4 : 3] += x.cantidad;
         return false;
       });
     }
@@ -487,23 +547,30 @@ export function simularDia(e        , m       , rama      , opciones            
   // --- Cierre: se bota lo que sobró (platos y base); los que esperaban se van; lo tardío que no llegó se cancela.
   for (let pi = 0; pi < l.platos.length; pi++) {
     const p = l.platos[pi], r = rs[pi];
-    for (const x of lotes[pi]) { r.botadas += x.cantidad; d.mermaPlatos += x.costoCent; }
-    for (const x of colas[pi]) r.perdidas += x.cantidad;
+    for (const x of lotes[pi]) { r.botadas += x.cantidad; cerrarLote(x); }
+    for (const x of colas[pi]) { r.perdidas += x.cantidad; sinPlato[pi] += x.cantidad; }
     const b = base.get(p.plato) ;
     if (l.planDeLaManana) { r.baseBotada = b.cantidad; d.mermaBase += b.costoCent; }
     r.basePreparada = basePreparada.get(p.plato) ;
     r.costoMerma = r.botadas * p.costo;
     r.margenPerdido = r.perdidas * (p.precio - p.costo);
   }
-  if (tardias.length) recibir(tardias, 1);
+  if (tardias.length) { recibir(tardias, 1); pagarRecibido(); }
+  // Comisión de tarjetas sobre lo del día; el depósito llega en unos días.
+  if (l.caja && ventasTarjeta) {
+    d.comisiones = Math.round(ventasTarjeta * l.caja.comision);
+    e.porCobrar.push({ dia: masDias(fecha, l.caja.diasCobroTarjeta), cent: ventasTarjeta - d.comisiones });
+  }
 
   // --- Pedido a la planta al cierre, para mañana: un objetivo sobre el plan, menos el saldo y lo que viene.
   if (l.inventario) {
-    const nec = necesidad(l, plan);
+    const manana = masDias(fecha, 1);
+    const sobre = l.inventario.pedidoSobre === "tipico-manana" ? Object.fromEntries(l.platos.map((p) => [p.plato, planTipico(p, manana)])) : plan;
+    const nec = necesidad(l, sobre);
     for (const ins of l.insumos) {
       const enCamino = e.pedidos.filter((p) => p.insumo === ins.insumo).reduce((a, p) => a + p.cantidad, 0);
       const falta = Math.ceil((nec[ins.insumo] ?? 0) * l.inventario.reposicion - disponible(e.bodega, ins.insumo) - enCamino);
-      if (falta > 0) e.pedidos.push({ insumo: ins.insumo, cantidad: falta, llegaDia: masDias(fecha, 1) });
+      if (falta > 0) { e.pedidos.push({ insumo: ins.insumo, cantidad: falta, llegaDia: masDias(fecha, 1 + (dia.demoraPedidoDias ?? 0)) }); det.pedido[idxIns.get(ins.insumo) ] = falta; }
     }
   }
 
@@ -548,10 +615,21 @@ export function simularDia(e        , m       , rama      , opciones            
     errores.push(`balance no cuadra: caja ${e.caja} + por cobrar ${porCobrar} + inventario ${valorFin} − por pagar ${porPagar} ≠ ${patrimonio}`);
 
   e.dia++;
+  let detalle                        ;
+  if (opciones.detalle) {
+    det.cierre = l.insumos.map((x) => disponible(e.bodega, x.insumo));
+    const desde49 = masDias(fecha, -49);
+    detalle = {
+      insumos: det, propuesta: propuesta ? l.platos.map((p) => propuesta [p.plato]) : null, sinPlato, sinCupo,
+      intervalos: intervalos.filter(Boolean), tickets,
+      cierresVisibles: [...e.vista.cierresConocidos].filter((f) => f >= desde49 && f < fecha).length,
+      ventasTarjeta, cobrado, pagado, cajaInicio, inventarioInicio: valorInicio, recibido: recibidoTotal,
+    };
+  }
   return {
     fecha, rama: rama.nombre, decidio: usaSistema ? "sistema" : "habitual", sugerencia, cambioPlan,
     platos: rs, dinero: d, personas: Number.isFinite(personas) ? personas : 0, entrega: dia.entrega, cierreCaja: vivo ? "en vivo" : dia.cierre,
     balance: { caja: e.caja, porCobrar, inventario: valorFin, porPagar, patrimonio },
-    errores, trampa: !!g.veElFuturo,
+    errores, trampa: !!g.veElFuturo, detalle,
   };
 }

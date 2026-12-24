@@ -84,8 +84,9 @@
 const ventana = (p       ) => p.minutosPreparacion + 15;
 export const enTandas = (falta        , tanda        ) => (falta <= 0 ? 0 : Math.ceil(falta / tanda) * tanda);
 
-/** Plan típico de un plato: los clientes de un día normal según su curva. */
-export const planTipico = (p       ) => Math.round(p.curva.reduce((a, b) => a + b, 0));
+/** Plan típico de un plato: el del gerente para ese día de la semana, o los clientes de un día normal según su curva. */
+export const planTipico = (p       , fecha         ) =>
+  p.planPorDiaSemana && fecha ? p.planPorDiaSemana[new Date(fecha + "T00:00:00Z").getUTCDay()] : Math.round(p.curva.reduce((a, b) => a + b, 0));
 
 /**
  * La cocina de siempre durante el día: mantiene en la línea lo que el plan reparte para la próxima media

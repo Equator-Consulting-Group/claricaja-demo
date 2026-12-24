@@ -1,0 +1,47 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laboratorio QSR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#152f37;font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10343b;color:white}header>div,main{max-width:1250px;margin:auto;padding:0 28px}
+header>div,.line,.left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.line,header>div{justify-content:space-between}
+header>div{min-height:68px;padding-block:12px}header b{font-size:21px;letter-spacing:-.8px}header i{font-style:normal;color:#6ee2c4}
+small,.muted,label{font-size:12px;color:#506972}header small{color:#c2d8d9}.tag{font-size:11px;font-weight:700;border:1px solid #5b797d;padding:6px 10px;border-radius:6px;color:#cceae8}
+main{padding-block:24px}h1,h2,h3,p{margin:0}h1{font-size:27px;letter-spacing:-.8px}h2{font-size:17px;letter-spacing:-.3px}h3{font-size:14px}p{line-height:1.6}
+button,select,input{font:inherit;padding:10px 13px;border-radius:7px;border:1px solid #cdd9de;background:white;color:inherit;max-width:100%;min-height:38px}
+button,summary{cursor:pointer;font-weight:600}button:hover{background:#ebf6f3}button.primary{background:#006b5c;color:white;border-color:#006b5c}button.primary:hover{background:#00483e}button:disabled{opacity:.45;cursor:default}input{width:108px}label{display:grid;gap:5px}select,input{font-size:13px;color:#132f37}
+.panel,details,.card{background:white;border:1px solid #dae2e6;border-radius:12px;padding:18px;margin-top:15px;min-width:0}
+#setup{display:flex;gap:13px;flex-wrap:wrap;margin:15px 0;align-items:end}#setup label{flex:auto}#setup input{width:100%}#setup label.num{flex:1;min-width:92px}
+summary{font-size:14px}#status{font-weight:650;color:#006854}.bar{height:8px;background:#e5ecef;border-radius:6px;overflow:hidden;margin:13px 0}.bar div{height:100%;background:#158778;width:0}
+.cards,.pair{display:grid;gap:13px;grid-template-columns:repeat(4,minmax(0,1fr))}.pair{grid-template-columns:1.65fr 1fr}.card b{display:block;font-size:clamp(20px,2vw,29px);letter-spacing:-1px;margin:7px 0}
+.card small{display:block}.good{color:#007462}.bad{color:#ac4025}.blue{color:#3665b4}
+nav{display:flex;gap:20px;overflow:auto;margin-top:14px;border-bottom:1px solid #d4dfe3}nav button{font-size:14px;white-space:nowrap;border:0;color:#567078;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:12px 2px}nav button.active{color:#006b5c;border-color:#008673}
+svg{width:100%;display:block;margin-top:14px}svg text{fill:#496673;font:12px system-ui}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid #e8eef0}th{color:#4e6672;background:#f5f8f9;font-size:12px}th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto;margin-top:12px}tr:last-child td{border:0}.note{margin:13px 0 0;padding:13px;background:#edf6f5;border-radius:8px;line-height:1.55}
+footer{padding:22px 0;color:#526c75;font-size:12px;line-height:1.7}#error{color:#993619}.time{color:#516b75;font-size:12px}
+@media(max-width:850px){.cards{grid-template-columns:1fr 1fr}.pair{grid-template-columns:1fr}.panel,details,.card{padding:13px}main,header>div{padding-inline:14px}h1{font-size:23px}.card b{font-size:19px}.cards{gap:8px}button{font-size:13px}.line{gap:9px}}
+@media print{button,details,nav{display:none}.panel,.card{break-inside:avoid}body{background:white}}
+</style>
+<header><div><div class="left"><b>Clari<i>caja</i></b> <small> / &nbsp; Laboratorio QSR</small></div><span class="tag">DATOS SINTÉTICOS &nbsp; · &nbsp; IA DESCONECTADA</span></div></header>
+<main>
+<div class="line"><div><h1>Simulador de restaurante</h1><p class="muted">Local 01 &nbsp; / &nbsp; Centro comercial &nbsp; / &nbsp; Quito · USD</p></div>
+<div class="left"><button id="load">Abrir sesión</button><input hidden type="file" accept=".json" id="file"><button id="save">Guardar sesión</button></div></div>
+<details id="options" open><summary id="settings">Configurar experimento</summary>
+<div id="setup">
+<label>Local<select id="model"><option value="0.2">Lote único a la mañana (Tomás 0.2)</option><option value="0.3">Tandas durante el día (0.3)</option></select></label>
+<label>Escenario<select id="scenario"><option value="regular">Operación habitual</option><option value="peak">Picos de demanda</option><option value="supply">Fallas de suministro</option><option value="dirty">POS incompleto</option><option value="staff">Ausencias frecuentes</option></select></label>
+<label>Alternativa B<select id="policy"><option value="mean">Media de 6 semanas</option><option value="same">Mismo gerente que A</option><option value="scale">Ajuste fijo al plan</option><option value="pro">Claricaja Pro</option></select></label>
+<label class="num">Ajuste (%)<input id="change" type="number" required value="-10" min="-50" max="50"></label>
+<label class="num">Aceptación (%)<input id="accept" type="number" required value="80" min="0" max="100"></label>
+<label class="num">Costo B ($/día)<input id="fee" type="number" required min="0" max="1000" value="0" step=".01"></label>
+<label>Prueba<select id="days"><option value="365">365 días</option><option value="182">26 semanas</option><option value="84">12 semanas</option><option value="56">8 semanas</option><option value="28">4 semanas</option><option value="14">2 semanas</option></select></label>
+<label class="num">Semilla<input id="seed" type="number" required min="1" max="99999999" value="42"></label>
+</div>
+<p class="muted" id="hint"></p></details>
+<div class="panel"><div class="line"><span id="status" role="status"></span><span id="clock" class="time"></span></div>
+<div class="bar" role="progressbar" aria-label="Progreso" aria-valuemin="0" aria-valuemax="100"><div id="progress"></div></div>
+<div class="line"><div class="left"><button id="run" class="primary">Iniciar</button><button id="step">+1 día</button><button id="finish">Ir al cierre</button><button id="reset">Nuevo</button></div>
+<label style="display:flex;align-items:center">Velocidad <select id="speed"><option value="1">1 día / paso</option><option value="7" selected>7 días / paso</option><option value="30">30 días / paso</option></select></label></div><p id="error" role="alert"></p></div>
+<nav><button class="active">Resumen</button><button>Operación diaria</button><button>Resultados y caja</button><button>Datos y auditoría</button></nav>
+<div id="content"></div>
+<footer>Motor único del laboratorio 0.3 (el local 0.2 reproduce exacto la versión de Tomás) · Valores hipotéticos. La regla B es de prueba. Los resultados no demuestran ahorro en un local real.<br>SIMULATED / SYNTHETIC DATA — NOT EMPIRICAL EVIDENCE OF REAL BUSINESS VALUE</footer>
+</main><script type="module" src="ui.js"></script></html>

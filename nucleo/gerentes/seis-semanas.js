@@ -7,7 +7,8 @@
 import { cierresMismoDia, masDias } from "./comun.js";
 
 export function reglaSeisSemanas(opciones                      = {})          {
-  const margen = opciones.margen ?? 0.14;
+  const factor = opciones.factor ?? 1.14; // 1 + margen
+
   return {
     nombre: "regla de seis semanas",
     planear: (info) => {
@@ -16,7 +17,7 @@ export function reglaSeisSemanas(opciones                      = {})          {
       for (const v of info.platos) {
         const cs = cierresMismoDia(v.historial, info.cierresConocidos, info.fecha, info.local.apertura, info.local.cierre, 49).slice(0, 6);
         if (cs.length < 3) return null;
-        plan[v.plato.plato] = Math.round((cs.reduce((a, b) => a + b, 0) / cs.length) * (1 + margen));
+        plan[v.plato.plato] = Math.round((cs.reduce((a, b) => a + b, 0) / cs.length) * factor);
       }
       return plan;
     },
@@ -27,6 +28,6 @@ export function reglaSeisSemanas(opciones                      = {})          {
 export function porcentajeFijo(pct        )          {
   return {
     nombre: `plan base ${pct >= 0 ? "+" : ""}${pct} %`,
-    planear: (info) => Object.fromEntries(Object.entries(info.planBase).map(([k, v]) => [k, Math.round(v * (1 + pct / 100))])),
+    planear: (info) => Object.fromEntries(Object.entries(info.planBase).map(([k, v]) => [k, Math.round((v * (100 + pct)) / 100)])),
   };
 }
